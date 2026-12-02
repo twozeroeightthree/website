@@ -12,7 +12,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       - run: nix build -L .#preview
       # the tests serve dist/ themselves (astro preview, lhci)
       - run: cp -rL result dist && chmod -R u+w dist

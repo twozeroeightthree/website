@@ -38,7 +38,7 @@ jobs:
           environment: ${{ github.ref_type == 'tag' && 'prod' || github.ref_name == 'master' && 'next' || 'preview' }}
           action: announce
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       # tags build the indexable prod site, everything else the noindex preview
       - run: nix build -L .#${{ github.ref_type == 'tag' && 'prod' || 'preview' }}
       # dereference the store symlink so the artifact holds plain files
@@ -79,7 +79,7 @@ jobs:
       BASE_URL: ${{ needs.deploy.outputs.url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       - uses: actions/download-artifact@v8
         with:
           name: site
