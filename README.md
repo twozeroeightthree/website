@@ -33,6 +33,12 @@ The axe checks skip `color-contrast` and `target-size` on purpose: the light gre
 
 Each work is a folder in `src/content/works/<slug>/`: an `index.md` plus its images, at full resolution. The build generates every size and format. The schema in `src/content.config.ts` validates the front matter:
 
+Image paths are relative to `index.md`. Images can be grouped in subfolders, for example `src/content/works/diaspora/images/`.
+
+Diaspora's individual items live under `src/content/works/diaspora/items/<item-number>/`, using zero-padded folders from `001` to `202`. Each item has an `index.md` with its item number, location, latitude, longitude, location precision, and image list. Coordinates are validated against latitude/longitude ranges; use `approximate` when the marker represents a city rather than an exact public location.
+
+The Diaspora page renders a local Leaflet map using low-detail Natural Earth land outlines and clusters nearby markers. Item records and map presentation are separate; adjust marker and map colors in `src/components/DiasporaMap.astro`. The map does not request external map tiles.
+
 ```yaml
 title: Tyre fragments
 location: Sheikh Zayed Road _ E11   # optional, shown above the title

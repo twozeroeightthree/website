@@ -28,4 +28,28 @@ const works = defineCollection({
   },
 });
 
-export const collections = { works };
+const diasporaItems = defineCollection({
+  loader: glob({
+    pattern: "*/index.md",
+    base: "./src/content/works/diaspora/items",
+    generateId: ({ entry }) => entry.replace(/\/index\.md$/, ""),
+  }),
+  schema: ({ image }) =>
+    z.object({
+      itemNumber: z.number().int().min(1).max(202),
+      location: z.string().trim().min(1),
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      locationPrecision: z.enum(["exact", "approximate"]),
+      images: z
+        .array(
+          z.object({
+            src: image(),
+            alt: z.string().trim().min(1, "every image needs alt text"),
+          }),
+        )
+        .min(1),
+    }),
+});
+
+export const collections = { works, diasporaItems };

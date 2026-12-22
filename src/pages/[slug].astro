@@ -4,6 +4,7 @@ import { getImage } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import Gallery from "../components/Gallery.astro";
 import Lightbox from "../components/Lightbox.astro";
+import DiasporaMap from "../components/DiasporaMap.astro";
 import { SITE, getWorks, workUrl, fullTitle, type Work } from "../lib/site";
 
 export async function getStaticPaths() {
@@ -60,6 +61,7 @@ const facts = [d.year && String(d.year), d.materials?.join(", "), ...(d.dimensio
       {d.infoOnRequest && <p class="facts"><a href={enquiry}>+ info upon request</a></p>}
     </div>
   </Fragment>
+  {work.id === "diaspora" && <DiasporaMap />}
   <h2 class="visually-hidden">Images</h2>
   <Gallery work={work} />
   <Lightbox />

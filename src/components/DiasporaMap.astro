@@ -1,0 +1,427 @@
+---
+import { getImage } from "astro:assets";
+import { getCollection } from "astro:content";
+import { feature } from "topojson-client";
+import { geoPath } from "d3-geo";
+import { geoNaturalEarth2 } from "d3-geo-projection";
+import land from "world-atlas/land-110m.json";
+
+const entries = (await getCollection("diasporaItems")).sort(
+  (a, b) => a.data.itemNumber - b.data.itemNumber,
+);
+if (entries.length === 0) throw new Error("Diaspora map requires at least one item");
+
+const seenNumbers = new Set<number>();
+for (const entry of entries) {
+  const expectedId = String(entry.data.itemNumber).padStart(3, "0");
+  if (entry.id !== expectedId) {
+    throw new Error(`Diaspora item ${entry.id} must use folder ${expectedId}`);
+  }
+  if (seenNumbers.has(entry.data.itemNumber)) {
+    throw new Error(`Duplicate Diaspora item number ${expectedId}`);
+  }
+  seenNumbers.add(entry.data.itemNumber);
+}
+
+const landGeoJson = feature(land, land.objects.land);
+const basemapWidth = 1000;
+const basemapHeight = 550;
+const projection = geoNaturalEarth2().fitExtent(
+  [[0, 0], [basemapWidth, basemapHeight]],
+  landGeoJson,
+);
+const items = await Promise.all(
+  entries.map(async ({ data }) => {
+    const position = projection([data.longitude, data.latitude]);
+    if (!position) throw new Error(`Could not project Diaspora item ${data.itemNumber}`);
+    return ({
+    itemNumber: data.itemNumber,
+    location: data.location,
+    latitude: data.latitude,
+    longitude: data.longitude,
+    mapX: position[0],
+    mapY: position[1],
+    locationPrecision: data.locationPrecision,
+    images: await Promise.all(
+      data.images.map(async (image) => {
+        const thumbnail = await getImage({
+          src: image.src,
+          width: Math.min(image.src.width, 320),
+          format: "webp",
+        });
+        const full = await getImage({
+          src: image.src,
+          width: Math.min(image.src.width, 1600),
+          format: "webp",
+        });
+        return {
+          thumbnail: thumbnail.src,
+          full: full.src,
+          alt: image.alt,
+          width: image.src.width,
+          height: image.src.height,
+        };
+      }),
+    ),
+    });
+  }),
+);
+
+const landPath = geoPath(projection)(landGeoJson) ?? "";
+const basemapSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${basemapWidth}" height="${basemapHeight}" viewBox="0 0 ${basemapWidth} ${basemapHeight}"><path d="${landPath}" fill="#dedede" fill-rule="evenodd"/></svg>`;
+const mapData = JSON.stringify({ items, basemapSvg }).replace(/</g, "\\u003c");
+---
+
+<section class="diaspora-map-section" aria-labelledby="diaspora-map-title">
+  <h2 id="diaspora-map-title">Items around the world</h2>
+  <p class="diaspora-map-intro">
+    Select a marker to see images of that item. Nearby items are grouped until you zoom in.
+  </p>
+  <div
+    class="diaspora-map"
+    role="region"
+    aria-label="Interactive map of Diaspora item locations"
+    data-diaspora-map
+  >
+    <div class="diaspora-map-canvas" data-map-canvas></div>
+    <script type="application/json" data-map-data set:html={mapData}></script>
+  </div>
+  <details class="diaspora-item-list">
+    <summary>Browse all {items.length} items</summary>
+    <ol>
+      {
+        items.map((item) => {
+          const number = String(item.itemNumber).padStart(3, "0");
+          return (
+            <li>
+              <a
+                href={item.images[0].full}
+                data-map-item-number={item.itemNumber}
+                aria-label={`Locate item ${number} — ${item.location}`}
+              >
+                Item {number} — {item.location}
+                {item.locationPrecision === "approximate" && " (approximate)"}
+              </a>
+            </li>
+          );
+        })
+      }
+    </ol>
+  </details>
+  <p class="visually-hidden" data-map-status role="status" aria-live="polite"></p>
+</section>
+
+<style is:global>
+  .diaspora-map-section {
+    margin-bottom: 2rem;
+  }
+  .diaspora-map-section h2 {
+    margin-bottom: 0.35rem;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--grey);
+  }
+  .diaspora-map-intro {
+    margin-bottom: 0.75rem;
+    font-size: 14px;
+    color: var(--grey);
+  }
+  .diaspora-map {
+    width: 100%;
+    height: clamp(22rem, 55vw, 38rem);
+    background: #f5f5f5;
+  }
+  .diaspora-map-canvas {
+    width: 100%;
+    height: 100%;
+  }
+  .diaspora-map .leaflet-container {
+    width: 100%;
+    height: 100%;
+    background: #f5f5f5;
+    font: 14px/1.3 var(--font);
+  }
+  .diaspora-map .leaflet-control-attribution {
+    font-size: 10px;
+  }
+  .diaspora-map-marker-icon,
+  .diaspora-map-cluster-icon {
+    border: 0;
+    background: transparent;
+  }
+  .diaspora-map-marker {
+    display: block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #111;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  }
+  .leaflet-marker-icon:focus .diaspora-map-marker,
+  .leaflet-marker-icon.is-selected .diaspora-map-marker {
+    outline: 2px solid #111;
+    outline-offset: 2px;
+  }
+  .diaspora-map-cluster {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #111;
+    color: #fff;
+    font-size: 13px;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  }
+  .diaspora-item-list {
+    margin-top: 0.65rem;
+    font-size: 14px;
+  }
+  .diaspora-item-list summary {
+    width: fit-content;
+    cursor: pointer;
+  }
+  .diaspora-item-list ol {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.5rem 0 0 1.5rem;
+  }
+  .diaspora-item-list a {
+    color: var(--grey);
+  }
+  .diaspora-item-list a:hover {
+    color: var(--fg);
+  }
+  .diaspora-popup h3 {
+    margin: 0 0 0.25rem;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .diaspora-popup-location {
+    margin-bottom: 0.5rem;
+    color: var(--grey);
+    font-size: 13px;
+  }
+  .diaspora-popup-images {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    max-height: 250px;
+    overflow: auto;
+  }
+  .diaspora-popup-images li {
+    min-width: 0;
+  }
+  .diaspora-popup-images a {
+    display: block;
+  }
+  .diaspora-popup-images img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    background: #f2f2f2;
+  }
+  @media (max-width: 40rem) {
+    .diaspora-map {
+      height: 55vh;
+      min-height: 20rem;
+      max-height: 32rem;
+    }
+  }
+</style>
+
+<script>
+  import * as L from "leaflet";
+  import "leaflet/dist/leaflet.css";
+  import "leaflet.markercluster/dist/MarkerCluster.css";
+
+  interface MapImage {
+    thumbnail: string;
+    full: string;
+    alt: string;
+    width: number;
+    height: number;
+  }
+
+  interface MapItem {
+    itemNumber: number;
+    location: string;
+    latitude: number;
+    longitude: number;
+    mapX: number;
+    mapY: number;
+    locationPrecision: "exact" | "approximate";
+    images: MapImage[];
+  }
+
+  interface MapData {
+    items: MapItem[];
+    basemapSvg: string;
+  }
+
+  const padNumber = (number: number) => String(number).padStart(3, "0");
+
+  function createPopup(item: MapItem): HTMLElement {
+    const popup = document.createElement("article");
+    popup.className = "diaspora-popup";
+
+    const heading = document.createElement("h3");
+    heading.textContent = `Item ${padNumber(item.itemNumber)}`;
+    popup.append(heading);
+
+    const location = document.createElement("p");
+    location.className = "diaspora-popup-location";
+    location.textContent =
+      item.location +
+      (item.locationPrecision === "approximate" ? " · Approximate location" : "");
+    popup.append(location);
+
+    const images = document.createElement("ul");
+    images.className = "diaspora-popup-images";
+    images.setAttribute("aria-label", `Images for item ${padNumber(item.itemNumber)}`);
+    for (const [index, image] of item.images.entries()) {
+      const listItem = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = image.full;
+      link.dataset.diasporaLightbox = "true";
+      link.dataset.lightbox = "true";
+      link.dataset.src = image.full;
+      link.dataset.alt = image.alt;
+      link.dataset.width = String(image.width);
+      link.dataset.height = String(image.height);
+      link.dataset.lightboxGroup = `diaspora-${item.itemNumber}`;
+      const picture = document.createElement("img");
+      picture.src = image.thumbnail;
+      picture.alt = image.alt;
+      picture.loading = "lazy";
+      picture.decoding = "async";
+      link.append(picture);
+      link.setAttribute(
+        "aria-label",
+        `Open image ${index + 1} for item ${padNumber(item.itemNumber)} in a new tab`,
+      );
+      listItem.append(link);
+      images.append(listItem);
+    }
+    popup.append(images);
+    return popup;
+  }
+
+  const leafletWindow = window as Window & { L?: typeof L };
+  leafletWindow.L = L;
+  await import("leaflet.markercluster");
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-diaspora-map]")) {
+    const canvas = root.querySelector<HTMLDivElement>("[data-map-canvas]");
+    const dataElement = root.querySelector<HTMLScriptElement>("[data-map-data]");
+    const status = root.parentElement?.querySelector<HTMLElement>("[data-map-status]");
+    if (!canvas || !dataElement || !status) {
+      throw new Error("Diaspora map is missing required markup");
+    }
+
+    const data = JSON.parse(dataElement.textContent ?? "") as MapData;
+    const worldBounds = L.latLngBounds([[0, 0], [550, 1000]]);
+    const map = L.map(canvas, {
+      crs: L.CRS.Simple,
+      center: [275, 500],
+      zoom: 0,
+      minZoom: 0,
+      maxZoom: 12,
+      zoomSnap: 1,
+      zoomDelta: 1,
+      scrollWheelZoom: true,
+      worldCopyJump: false,
+      dragging: true,
+      maxBounds: worldBounds,
+      maxBoundsViscosity: 1,
+    });
+    map.fitBounds(worldBounds, { animate: false, padding: [0, 0] });
+    const syncDragBounds = () => {
+      if (map.getZoom() <= map.getMinZoom()) {
+        map.dragging.disable();
+        map.touchZoom.disable();
+        map.keyboard.disable();
+        map.fitBounds(worldBounds, { animate: false, padding: [0, 0] });
+      } else {
+        map.dragging.enable();
+        map.touchZoom.enable();
+        map.keyboard.enable();
+      }
+    };
+    syncDragBounds();
+    map.on("zoomend", syncDragBounds);
+
+    L.imageOverlay(
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(data.basemapSvg)}`,
+      worldBounds,
+      { interactive: false, opacity: 1 },
+    ).addTo(map);
+    map.attributionControl.addAttribution(
+      'Map data: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>',
+    );
+
+    const markerIcon = L.divIcon({
+      className: "diaspora-map-marker-icon",
+      html: '<span class="diaspora-map-marker" aria-hidden="true"></span>',
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
+    });
+    const clusters = L.markerClusterGroup({
+      maxClusterRadius: 45,
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: true,
+      spiderfyOnMaxZoom: true,
+      spiderfyOnEveryZoom: false,
+      iconCreateFunction: (cluster) => {
+        const count = cluster.getChildCount();
+        return L.divIcon({
+          className: "diaspora-map-cluster-icon",
+          html: `<span class="diaspora-map-cluster"><span class="visually-hidden">${count} items in cluster</span><span aria-hidden="true">${count}</span></span>`,
+          iconSize: [40, 40],
+          iconAnchor: [20, 20],
+        });
+      },
+    });
+    const markers = new Map<number, L.Marker>();
+
+    for (const item of data.items) {
+      const number = padNumber(item.itemNumber);
+      const marker = L.marker([550 - item.mapY, item.mapX], {
+        icon: markerIcon,
+        title: `Item ${number} — ${item.location}`,
+        alt: `Item ${number}, ${item.location}${item.locationPrecision === "approximate" ? ", approximate location" : ""}`,
+        keyboard: true,
+      }).bindPopup(createPopup(item), {
+        maxWidth: 340,
+        maxHeight: 340,
+        autoPanPadding: [20, 20],
+      });
+
+      marker.on("popupopen", () => {
+        marker.getElement()?.classList.add("is-selected");
+        status.textContent = `Showing images for item ${number}, ${item.location}.`;
+      });
+      marker.on("popupclose", () => marker.getElement()?.classList.remove("is-selected"));
+      markers.set(item.itemNumber, marker);
+      clusters.addLayer(marker);
+    }
+    clusters.addTo(map);
+
+    for (const link of root.parentElement?.querySelectorAll<HTMLAnchorElement>(
+      "[data-map-item-number]",
+    ) ?? []) {
+      link.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        const itemNumber = Number(link.dataset.mapItemNumber);
+        const marker = markers.get(itemNumber);
+        if (!marker) throw new Error(`No Diaspora map marker for item ${itemNumber}`);
+        event.preventDefault();
+        clusters.zoomToShowLayer(marker, () => marker.openPopup());
+      });
+    }
+
+    requestAnimationFrame(() => map.invalidateSize());
+  }
+</script>

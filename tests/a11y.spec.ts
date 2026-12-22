@@ -42,3 +42,11 @@ test("axe: open lightbox", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 });
+
+test("axe: open Diaspora map popup", async ({ page }) => {
+  await page.goto("/diaspora/");
+  await page.locator(".diaspora-item-list summary").click();
+  await page.locator('.diaspora-item-list [data-map-item-number="1"]').click();
+  await expect(page.locator(".leaflet-popup-content")).toContainText("Item 001");
+  expect(await seriousViolations(page)).toEqual([]);
+});
