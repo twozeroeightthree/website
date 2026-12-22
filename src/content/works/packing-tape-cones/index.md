@@ -1,6 +1,5 @@
 ---
 title: "Packing tape cones"
-order: 4
 description: "A conical form, made from a single length of spiralling packing tape, held in place by a single elastic band."
 dimensions:
   - "Approx. 17 × 7 cm"

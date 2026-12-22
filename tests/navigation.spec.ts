@@ -8,6 +8,7 @@ test("the home page links to every work", async ({ page }) => {
   await expect(cards).toHaveCount(slugs.length);
   const hrefs = await cards.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
   expect(hrefs.toSorted()).toEqual(slugs.map((s) => `/${s}/`).toSorted());
+  await expect(cards.first()).toHaveAttribute("href", "/diaspora/");
 });
 
 for (const slug of slugs) {

@@ -1,7 +1,6 @@
 ---
 title: "Tyre fragments"
 location: "Sheikh Zayed Road _ E11"
-order: 1
 description: "A daily commute by road between Abu Dhabi and Dubai, during a three month period, led to making stop-offs to collect fragments of tyres. The tyres are often imported from beyond the Middle East and are susceptible to the heat conditions of the region which results so often in their fragmentation."
 dimensions:
   - "50 × 50 × 5 cm"

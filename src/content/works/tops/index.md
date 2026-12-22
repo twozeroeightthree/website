@@ -1,6 +1,5 @@
 ---
 title: "Tops"
-order: 3
 description: "An on-going series of works where collections of bottle tops are housed within a box frame. The joy comes from adhering to a process which removes the need for any decisions or thoughts concerning the aesthetic."
 dimensions:
   - "50 × 50 × 5 cm"

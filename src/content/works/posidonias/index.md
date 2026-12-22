@@ -1,6 +1,5 @@
 ---
 title: "Posidonias"
-order: 7
 description: "Posidonia Oceanica (commonly known as Neptune grass or Mediterranean tapeweed) is a plant that grows only in the Mediterranean and Caribbean seas."
 dimensions:
   - "Circumference approx. 5 m"

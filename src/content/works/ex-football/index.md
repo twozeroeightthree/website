@@ -1,6 +1,5 @@
 ---
 title: "Ex-football"
-order: 5
 description: "A series of works that takes familiar discarded objects - in this case a football, and represents them, within a box frame."
 dimensions:
   - "80 × 60 × 5 cm"

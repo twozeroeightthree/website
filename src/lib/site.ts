@@ -12,16 +12,35 @@ export const SITE = {
 
 export type Work = CollectionEntry<"works">;
 
-/** Works sorted by `order`; fails the build if two share the same position. */
+export const WORK_ORDER = [
+  "diaspora",
+  "tyre-fragments",
+  "a-piece-of-chalk",
+  "tops",
+  "packing-tape-cones",
+  "ex-football",
+  "found-objects",
+  "posidonias",
+  "72-rolls-32-balls",
+] as const;
+
+/** Works in the configured carousel order; validates the complete work set at build time. */
 export async function getWorks(): Promise<Work[]> {
-  const works = (await getCollection("works")).sort((a, b) => a.data.order - b.data.order);
-  const seen = new Map<number, string>();
-  for (const w of works) {
-    const other = seen.get(w.data.order);
-    if (other) throw new Error(`works "${other}" and "${w.id}" both have order ${w.data.order}`);
-    seen.set(w.data.order, w.id);
+  const works = await getCollection("works");
+  const worksById = new Map(works.map((work) => [work.id, work]));
+  const seen = new Set<string>();
+
+  for (const id of WORK_ORDER) {
+    if (seen.has(id)) throw new Error(`work ID "${id}" appears twice in WORK_ORDER`);
+    seen.add(id);
+    if (!worksById.has(id)) throw new Error(`WORK_ORDER references missing work "${id}"`);
   }
-  return works;
+
+  for (const work of works) {
+    if (!seen.has(work.id)) throw new Error(`work "${work.id}" is missing from WORK_ORDER`);
+  }
+
+  return WORK_ORDER.map((id) => worksById.get(id)!);
 }
 
 export const workUrl = (work: Work) => `/${work.id}/`;

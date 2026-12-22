@@ -1,7 +1,7 @@
 // Lighthouse CI: budgets from the modernisation plan (phase 2). With BASE_URL
 // it audits the deployed site; without it, the build in dist/.
 const base = process.env.BASE_URL?.replace(/\/$/, "");
-const urls = ["/", "/tops/", "/posidonias/", "/a-piece-of-chalk/"];
+const urls = ["/", "/tops/", "/posidonias/", "/a-piece-of-chalk/", "/diaspora/"];
 
 module.exports = {
   ci: {
@@ -14,13 +14,23 @@ module.exports = {
       assertMatrix: [
         {
           // default mobile profile: simulated 4G
-          matchingUrlPattern: ".*",
+          matchingUrlPattern: "^https?://[^/]+/(?!diaspora/).*",
           assertions: {
             "largest-contentful-paint": ["error", { maxNumericValue: 2000, aggregationMethod: "median" }],
             "cumulative-layout-shift": ["error", { maxNumericValue: 0.05 }],
             "resource-summary:script:size": ["error", { maxNumericValue: 10 * 1024 }],
             // not the accessibility score: it counts the light greys kept on
             // purpose; tests/a11y.spec.ts runs axe with those exceptions
+            "categories:best-practices": ["warn", { minScore: 0.95 }],
+          },
+        },
+        {
+          // Leaflet and clustering are isolated to the Diaspora work page.
+          matchingUrlPattern: "^https?://[^/]+/diaspora/$",
+          assertions: {
+            "largest-contentful-paint": ["error", { maxNumericValue: 2000, aggregationMethod: "median" }],
+            "cumulative-layout-shift": ["error", { maxNumericValue: 0.05 }],
+            "resource-summary:script:size": ["error", { maxNumericValue: 250 * 1024 }],
             "categories:best-practices": ["warn", { minScore: 0.95 }],
           },
         },

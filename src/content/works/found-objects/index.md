@@ -1,6 +1,5 @@
 ---
 title: "Found objects"
-order: 6
 description: "Found objects or fragments are presented in isolation or as a collective."
 cover:
   src: ./found_objects_01.jpg

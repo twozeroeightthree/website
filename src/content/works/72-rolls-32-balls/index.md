@@ -1,6 +1,5 @@
 ---
 title: "72 rolls _ 32 balls"
-order: 8
 description: "A single location provides for the preservation and on-going collection of toilet rolls, the cardboard is of an industrial weight entirely disproportionate to its function."
 infoOnRequest: true
 cover:
